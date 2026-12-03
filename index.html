@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 Pomodoro</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f7f3ee; color: #333; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .card {
+    background: #fff; border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.08);
+    padding: 40px 48px; text-align: center; width: 100%; max-width: 420px;
+  }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: #999; font-size: 13px; margin-bottom: 24px; }
+  .modes { display: flex; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .modes button {
+    border: 1px solid #e5ddd3; background: #faf7f2; color: #666;
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 14px;
+  }
+  .modes button.active { background: #e4572e; border-color: #e4572e; color: #fff; }
+  .time { font-size: 72px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+  .progress { height: 8px; background: #f0e9e0; border-radius: 4px; overflow: hidden; margin: 20px 0 28px; }
+  .progress > div { height: 100%; background: #e4572e; width: 0%; transition: width .5s linear; }
+  .controls { display: flex; gap: 12px; justify-content: center; }
+  .controls button {
+    padding: 12px 28px; border-radius: 999px; font-size: 16px; cursor: pointer; border: none;
+  }
+  #startBtn { background: #e4572e; color: #fff; }
+  #resetBtn { background: #f0e9e0; color: #666; }
+  .stats { margin-top: 24px; color: #999; font-size: 14px; }
+  .stats b { color: #e4572e; }
+  .tip { margin-top: 12px; color: #bbb; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🍅 番茄钟</h1>
+  <p class="sub">专注 25 分钟，休息 5 分钟，4 轮后长休息</p>
+  <div class="modes">
+    <button data-min="25" class="active">专注 25 分钟</button>
+    <button data-min="5">短休息 5 分钟</button>
+    <button data-min="15">长休息 15 分钟</button>
+  </div>
+  <div class="time" id="time">25:00</div>
+  <div class="progress"><div id="bar"></div></div>
+  <div class="controls">
+    <button id="startBtn">开始</button>
+    <button id="resetBtn">重置</button>
+  </div>
+  <p class="stats">已完成番茄：<b id="done">0</b> 个 · 本轮第 <b id="round">1</b> / 4 个</p>
+  <p class="tip">按空格键也可以开始 / 暂停 · 双击时间可自定义分钟数</p>
+</div>
+<script>
+(function () {
+  var DURATIONS = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+  var mode = 'focus';
+  var total = DURATIONS.focus, remain = total, timer = null, running = false;
+  var done = 0, round = 1;
+  var timeEl = document.getElementById('time');
+  var barEl = document.getElementById('bar');
+  var startBtn = document.getElementById('startBtn');
+
+  function fmt(s) {
+    var m = Math.floor(s / 60), sec = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
+  }
+  function render() {
+    timeEl.textContent = fmt(remain);
+    barEl.style.width = ((total - remain) / total * 100) + '%';
+    document.title = fmt(remain) + ' · 番茄钟';
+    document.getElementById('done').textContent = done;
+    document.getElementById('round').textContent = round;
+  }
+  function beep() {
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35, 0.7].forEach(function (t) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = 880; o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.3);
+      });
+    } catch (e) { /* 无音频环境时静默 */ }
+  }
+  function finish() {
+    clearInterval(timer); running = false; startBtn.textContent = '开始';
+    beep();
+    if (mode === 'focus') {
+      done++;
+      if (round >= 4) { round = 1; setMode('long'); }
+      else { round++; setMode('short'); }
+      alert('专注完成！休息一下吧 🍅');
+    } else {
+      setMode('focus');
+      alert('休息结束，开始下一个番茄！');
+    }
+    render();
+  }
+  function tick() { remain--; if (remain <= 0) { finish(); } else { render(); } }
+  function setMode(m) {
+    mode = m; total = DURATIONS[m]; remain = total;
+    clearInterval(timer); running = false; startBtn.textContent = '开始';
+    document.querySelectorAll('.modes button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.min == String(total / 60));
+    });
+    render();
+  }
+  document.querySelectorAll('.modes button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var min = parseInt(b.dataset.min, 10);
+      var key = min === 25 ? 'focus' : (min === 5 ? 'short' : 'long');
+      setMode(key);
+    });
+  });
+  startBtn.addEventListener('click', function () {
+    if (running) { clearInterval(timer); running = false; startBtn.textContent = '继续'; }
+    else { timer = setInterval(tick, 1000); running = true; startBtn.textContent = '暂停'; }
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () { setMode(mode); });
+  timeEl.addEventListener('dblclick', function () {
+    var v = prompt('自定义时长（分钟）：', String(total / 60));
+    var n = parseInt(v, 10);
+    if (n > 0 && n <= 180) { total = n * 60; remain = total; render(); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); startBtn.click(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
