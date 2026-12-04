@@ -12,6 +12,7 @@
     display: flex; align-items: center; justify-content: center; padding: 24px;
   }
   .card {
+    position: relative;
     background: #fff; border-radius: 20px; box-shadow: 0 8px 32px rgba(0,0,0,.08);
     padding: 40px 48px; text-align: center; width: 100%; max-width: 420px;
   }
@@ -35,10 +36,25 @@
   .stats { margin-top: 24px; color: #999; font-size: 14px; }
   .stats b { color: #e4572e; }
   .tip { margin-top: 12px; color: #bbb; font-size: 12px; }
+  .theme-btn {
+    position: absolute; top: 16px; right: 16px;
+    border: 1px solid #e5ddd3; background: #faf7f2; color: #666;
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px;
+  }
+  body.dark { background: #1a1a1e; color: #e8e8e8; }
+  body.dark .card { background: #26262c; box-shadow: 0 8px 32px rgba(0,0,0,.4); }
+  body.dark .sub, body.dark .stats { color: #aaa; }
+  body.dark .tip { color: #777; }
+  body.dark .modes button { border-color: #3d3d44; background: #2e2e35; color: #bbb; }
+  body.dark .modes button.active { background: #e4572e; border-color: #e4572e; color: #fff; }
+  body.dark .progress { background: #3a3a42; }
+  body.dark #resetBtn { background: #3a3a42; color: #ccc; }
+  body.dark .theme-btn { border-color: #3d3d44; background: #2e2e35; color: #bbb; }
 </style>
 </head>
 <body>
 <div class="card">
+  <button id="themeBtn" class="theme-btn" title="切换暗色模式">🌙 暗色</button>
   <h1>🍅 番茄钟</h1>
   <p class="sub">专注 25 分钟，休息 5 分钟，4 轮后长休息</p>
   <div class="modes">
@@ -128,6 +144,19 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); startBtn.click(); }
+  });
+  // 暗色模式切换：记忆用户选择，未选择时跟随系统偏好
+  var themeBtn = document.getElementById('themeBtn');
+  function applyTheme(dark) {
+    document.body.classList.toggle('dark', dark);
+    themeBtn.textContent = dark ? '☀️ 亮色' : '🌙 暗色';
+    try { localStorage.setItem('pomodoro-theme', dark ? 'dark' : 'light'); } catch (e) { /* 隐私模式下静默 */ }
+  }
+  var savedTheme = null;
+  try { savedTheme = localStorage.getItem('pomodoro-theme'); } catch (e) {}
+  applyTheme(savedTheme ? savedTheme === 'dark' : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+  themeBtn.addEventListener('click', function () {
+    applyTheme(!document.body.classList.contains('dark'));
   });
   render();
 })();
